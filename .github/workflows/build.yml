@@ -20,6 +20,9 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Decode signing keystore
+        run: base64 -d keystore/btbridge.jks.b64 > keystore/btbridge.jks
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
