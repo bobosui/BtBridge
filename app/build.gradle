@@ -7,6 +7,17 @@ android {
     namespace 'dev.local.btbridge'
     compileSdk 34
 
+    // Fixed keystore so every CI build signs with the same key -> `adb install -r` works
+    // (install -r keeps the package "not stopped", which is what lets adb start the service)
+    signingConfigs {
+        fixed {
+            storeFile file("../keystore/btbridge.jks")
+            storePassword "android"
+            keyAlias "btbridge"
+            keyPassword "android"
+        }
+    }
+
     defaultConfig {
         applicationId "dev.local.btbridge"
         minSdk 26
@@ -18,9 +29,11 @@ android {
     buildTypes {
         debug {
             minifyEnabled false
+            signingConfig signingConfigs.fixed
         }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.fixed
         }
     }
 
