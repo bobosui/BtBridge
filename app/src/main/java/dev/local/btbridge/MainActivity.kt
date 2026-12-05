@@ -37,11 +37,8 @@ class MainActivity : Activity() {
             textSize = 15f
         }
         val start = Button(this).apply {
-            text = "Start bridge"
-            setOnClickListener {
-                startForegroundService(Intent(this@MainActivity, BtBridgeService::class.java))
-                text = "Bridge running"
-            }
+            text = "Bridge running"
+            setOnClickListener { startBridge() }
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -50,5 +47,13 @@ class MainActivity : Activity() {
             addView(start)
         }
         setContentView(layout)
+
+        // no tap needed: opening the app brings the bridge up
+        startBridge()
+    }
+
+    private fun startBridge() {
+        val i = Intent(this, BtBridgeService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
     }
 }
