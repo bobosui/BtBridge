@@ -23,6 +23,9 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
             want.add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+            want.add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             want.add(Manifest.permission.POST_NOTIFICATIONS)
         }
