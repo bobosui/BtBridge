@@ -50,6 +50,10 @@ import java.util.concurrent.Executors
 class BtBridgeService : Service() {
 
     private val io = Executors.newCachedThreadPool()
+    // every socket write goes through one thread: keeps ordering, and keeps
+    // socket I/O off the main thread (scan callbacks arrive on the main thread
+    // and StrictMode throws NetworkOnMainThreadException there)
+    private val out = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val clients = CopyOnWriteArrayList<Writer>()
     private lateinit var adapter: BluetoothAdapter
@@ -102,7 +106,6 @@ class BtBridgeService : Service() {
             val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
             writer = OutputStreamWriter(sock.getOutputStream())
             clients.add(writer)
-            android.util.Log.d("BtBridge", "client added id=" + System.identityHashCode(writer) + " n=" + clients.size)
             push(writer, JSONObject().put("event", "hello").put("proto", 2))
             while (true) {
                 val line = reader.readLine() ?: break
@@ -121,20 +124,22 @@ class BtBridgeService : Service() {
     }
 
     private fun push(w: Writer, o: JSONObject) {
+        val s = o.toString()
+        out.execute { writeRaw(w, s + "\n") }
+    }
+
+    private fun writeRaw(w: Writer, s: String) {
         synchronized(w) {
             try {
-                w.write(o.toString())
-                w.write("\n")
+                w.write(s)
                 w.flush()
             } catch (e: Exception) {
-                android.util.Log.w("BtBridge", "push failed: " + e, e)
+                android.util.Log.w("BtBridge", "push failed: " + e)
             }
         }
     }
 
     private fun broadcast(o: JSONObject) {
-        val first = clients.firstOrNull()
-        android.util.Log.d("BtBridge", "bc n=" + clients.size + " ev=" + o.optString("event") + " first=" + (first?.let { System.identityHashCode(it) } ?: -1))
         for (w in clients) push(w, o)
     }
 
@@ -492,7 +497,6 @@ class BtBridgeService : Service() {
                     .put("raw", r.scanRecord?.bytes?.joinToString("") { b -> "%02x".format(b) } ?: "")
             )
             }.onFailure { android.util.Log.w("BtBridge", "emit failed", it) }
-                .onSuccess { android.util.Log.d("BtBridge", "emitted " + r.device.address) }
         }
     }
 
