@@ -173,10 +173,9 @@ class BtBridgeService : Service() {
                     err(w, id, "bluetooth is off"); return
                 }
                 val ms = req.optInt("ms", 8000).toLong()
-                if (!startScan()) {
+                if (!startScan(ms)) {
                     err(w, id, "scanner unavailable"); return
                 }
-                main.postDelayed({ stopScan() }, ms)
                 ok(w, id)
             }
 
@@ -443,7 +442,24 @@ class BtBridgeService : Service() {
 
     // ------------------------------------------------------------------ scan
 
-    private val scanCb = object : ScanCallback() {
+    private var scanCb: ScanCallback? = null
+    private var scanDeadline = 0L
+    private var lastStopAt = 0L
+
+    private val stopScanRunnable = object : Runnable {
+        override fun run() {
+            val left = scanDeadline - System.currentTimeMillis()
+            if (left > 250) {
+                main.postDelayed(this, left)
+            } else {
+                stopScan()
+            }
+        }
+    }
+
+    private val registerScanRunnable = Runnable { registerScan() }
+
+    private fun newScanCallback(): ScanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             android.util.Log.d("BtBridge", "onScanResult " + result.device.address + " rssi=" + result.rssi)
             emit(result)
@@ -475,22 +491,46 @@ class BtBridgeService : Service() {
         }
     }
 
-    private fun startScan(): Boolean {
-        if (scanning) return true
-        val scanner = adapter.bluetoothLeScanner ?: return false
-        val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .build()
-        scanner.startScan(null, settings, scanCb)
-        android.util.Log.d("BtBridge", "startScan() called, scanner=" + scanner)
-        scanning = true
+    private fun startScan(ms: Long): Boolean {
+        if (adapter.bluetoothLeScanner == null) return false
+        // extend (or open) the publish window
+        scanDeadline = System.currentTimeMillis() + ms
+        main.removeCallbacks(stopScanRunnable)
+        main.postDelayed(stopScanRunnable, ms)
+        // already registered -> nothing else to do
+        if (scanCb != null) return true
+        // the stack needs a moment after stopScan(), otherwise the new
+        // registration is accepted but never delivers results
+        val wait = (500L - (System.currentTimeMillis() - lastStopAt)).coerceAtLeast(0L)
+        main.removeCallbacks(registerScanRunnable)
+        main.postDelayed(registerScanRunnable, wait)
         return true
     }
 
+    private fun registerScan() {
+        val scanner = adapter.bluetoothLeScanner ?: return
+        if (scanCb != null) return
+        val settings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+        val cb = newScanCallback()
+        runCatching { scanner.startScan(null, settings, cb) }
+            .onSuccess {
+                scanCb = cb
+                scanning = true
+                android.util.Log.d("BtBridge", "scan registered, window=" + (scanDeadline - System.currentTimeMillis()) + "ms")
+            }
+            .onFailure { android.util.Log.w("BtBridge", "startScan failed", it) }
+    }
+
     private fun stopScan() {
-        if (!scanning) return
+        main.removeCallbacks(stopScanRunnable)
+        main.removeCallbacks(registerScanRunnable)
+        lastStopAt = System.currentTimeMillis()
         scanning = false
-        runCatching { adapter.bluetoothLeScanner?.stopScan(scanCb) }
+        val cb = scanCb ?: return
+        scanCb = null
+        runCatching { adapter.bluetoothLeScanner?.stopScan(cb) }
     }
 
     // ------------------------------------------------------------------- spp
