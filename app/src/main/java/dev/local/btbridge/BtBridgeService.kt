@@ -267,12 +267,7 @@ class BtBridgeService : Service() {
 
             "bond" -> {
                 val dev = adapter.getRemoteDevice(req.getString("addr"))
-                val started = if (Build.VERSION.SDK_INT >= 33) {
-                    dev.createBond(BluetoothDevice.TRANSPORT_LE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    dev.createBond()
-                }
+                val started = dev.createBond()
                 ok(w, id, JSONObject().put("started", started).put("bonded", dev.bondState == BluetoothDevice.BOND_BONDED))
             }
 
