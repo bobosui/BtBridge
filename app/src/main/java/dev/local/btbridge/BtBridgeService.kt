@@ -102,6 +102,7 @@ class BtBridgeService : Service() {
             val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
             writer = OutputStreamWriter(sock.getOutputStream())
             clients.add(writer)
+            android.util.Log.d("BtBridge", "client added id=" + System.identityHashCode(writer) + " n=" + clients.size)
             push(writer, JSONObject().put("event", "hello").put("proto", 2))
             while (true) {
                 val line = reader.readLine() ?: break
@@ -125,13 +126,15 @@ class BtBridgeService : Service() {
                 w.write(o.toString())
                 w.write("\n")
                 w.flush()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("BtBridge", "push failed: " + e, e)
             }
         }
     }
 
     private fun broadcast(o: JSONObject) {
-        android.util.Log.d("BtBridge", "bc n=" + clients.size + " ev=" + o.optString("event"))
+        val first = clients.firstOrNull()
+        android.util.Log.d("BtBridge", "bc n=" + clients.size + " ev=" + o.optString("event") + " first=" + (first?.let { System.identityHashCode(it) } ?: -1))
         for (w in clients) push(w, o)
     }
 
