@@ -444,7 +444,10 @@ class BtBridgeService : Service() {
     // ------------------------------------------------------------------ scan
 
     private val scanCb = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult) = emit(result)
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            android.util.Log.d("BtBridge", "onScanResult " + result.device.address + " rssi=" + result.rssi)
+            emit(result)
+        }
 
         override fun onBatchScanResults(results: MutableList<ScanResult>) {
             for (r in results) emit(r)
@@ -479,6 +482,7 @@ class BtBridgeService : Service() {
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
         scanner.startScan(null, settings, scanCb)
+        android.util.Log.d("BtBridge", "startScan() called, scanner=" + scanner)
         scanning = true
         return true
     }
