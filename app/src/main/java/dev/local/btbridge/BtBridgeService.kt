@@ -131,6 +131,7 @@ class BtBridgeService : Service() {
     }
 
     private fun broadcast(o: JSONObject) {
+        android.util.Log.d("BtBridge", "bc n=" + clients.size + " ev=" + o.optString("event"))
         for (w in clients) push(w, o)
     }
 
@@ -488,6 +489,7 @@ class BtBridgeService : Service() {
                     .put("raw", r.scanRecord?.bytes?.joinToString("") { b -> "%02x".format(b) } ?: "")
             )
             }.onFailure { android.util.Log.w("BtBridge", "emit failed", it) }
+                .onSuccess { android.util.Log.d("BtBridge", "emitted " + r.device.address) }
         }
     }
 
