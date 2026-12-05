@@ -450,7 +450,13 @@ class BtBridgeService : Service() {
             for (r in results) emit(r)
         }
 
+        override fun onScanFailed(errorCode: Int) {
+            android.util.Log.w("BtBridge", "scan failed: " + errorCode)
+            broadcast(JSONObject().put("event", "scan_failed").put("code", errorCode))
+        }
+
         private fun emit(r: ScanResult) {
+            runCatching {
             val name = r.scanRecord?.deviceName
                 ?: runCatching { r.device.name }.getOrNull() ?: ""
             broadcast(
@@ -462,6 +468,7 @@ class BtBridgeService : Service() {
                     // raw advertising payload: parseable without connecting
                     .put("raw", r.scanRecord?.bytes?.joinToString("") { b -> "%02x".format(b) } ?: "")
             )
+            }.onFailure { android.util.Log.w("BtBridge", "emit failed", it) }
         }
     }
 
