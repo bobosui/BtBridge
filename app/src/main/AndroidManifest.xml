@@ -38,7 +38,7 @@
 
         <service
             android:name=".BtBridgeService"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="connectedDevice" />
 
         <receiver
