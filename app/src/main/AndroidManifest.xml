@@ -47,6 +47,9 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- lets `adb shell am broadcast -a dev.local.btbridge.START -n dev.local.btbridge/.BootReceiver`
+                     (or Tasker) bring the bridge up without touching the UI -->
+                <action android:name="dev.local.btbridge.START" />
             </intent-filter>
         </receiver>
     </application>
